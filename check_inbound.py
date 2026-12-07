@@ -42,6 +42,7 @@ def process_inbound(csv_path):
                     "sku": item["sku"],
                     "name": item["name"],
                     "reason": info,
+                    "supplier": item["supplier"],
                 })
 
     return total_value, supplier_qty, errors
