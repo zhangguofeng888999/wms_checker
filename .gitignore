@@ -1,0 +1,4 @@
+.env
+__pycache__/
+error_report.json
+w2_day1_handwrite.py
