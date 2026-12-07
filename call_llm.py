@@ -21,7 +21,7 @@ model = os.environ["OPENAI_MODEL"]
 
 url = f"{base_url}/chat/completions"
 headers = {
-    "Authorization": api_key,
+    "Authorization": f"Bearer {api_key}",
     "Content-Type": "application/json",
 }
 payload = {
@@ -47,5 +47,5 @@ if resp.status_code != 200:
 else:
     print("原始返回结构：")
     print(json.dumps(data, ensure_ascii=False, indent=2))
-    reply = data["choices"][0]["content"]
+    reply = data["choices"][0]["message" ]["content"]
     print(f"\n大模型回复：{reply}")
