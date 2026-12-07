@@ -19,4 +19,4 @@ model = os.environ.get("OPENAI_MODEL", "")
 
 print(f"接口地址：{base_url}")
 print(f"选用模型：{model}")
-print(f"密钥脱敏预览：{api_key[:7]}****（总长度：{len(api_key)}）")
+print(f"密钥脱敏预览：{api_key[:7]}****（总长度：{len(api_key)}）") 
