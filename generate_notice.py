@@ -65,4 +65,5 @@ def generate_urgent_notice(error_json_path, output_md_path):
     print(f"催办单已生成：{output_md_path}（本次消耗 {total_tokens} tokens）")
 
 
-generate_urgent_notice("error_report.json", "urgent_notice.md")
+if __name__ == "__main__":
+    generate_urgent_notice("error_report.json", "urgent_notice.md")
