@@ -1,4 +1,4 @@
-# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v3.0)
+# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v4.0)
 
 ## 项目定位
 面向一线仓储入库对账场景的轻量级自动化 CLI 工具，遵循 **“确定性 Python 精准算账 + 大模型按规范生成文本/JSON”** 的解耦架构：
@@ -62,4 +62,27 @@ python -m venv .venv
 
 # 3. 运行 RAG 检索自动化评测
 .\.venv\Scripts\python.exe eval_rag.py
+```
+---
+
+## 模块三：SQLite 历史账本与 FastAPI 后端服务（v4.0 新增）
+
+将单机脚本升级为可被前端/第三方系统并发调用的标准 B 端 HTTP 服务：
+1. **SQLite 持久化（`db_utils.py`）**：建表 `inbound_errors` 永久归档历史入库异常（含自增主键与 UTC 时间戳），全链路采用 `?` 占位符防 SQL 注入。
+2. **FastAPI 后端服务（`api_server.py`）**：
+   - `GET /health`：服务探活接口；
+   - `GET /errors?supplier=...`：按供应商实时查询历史入库异常；
+   - `POST /ask-sop`：基于 `Pydantic BaseModel` 做入参边界校验（如 `top_k` 限制 `1~5`），在线调用原生 RAG 引擎返回带引用出处的结构化 JSON。
+3. **自动化测试套件（`test_check_inbound.py` + `test_api.py`）**：基于 `unittest` 与 FastAPI `TestClient`，0.2 秒离线全检 8 条核心业务与接口用例（含 `422` 越界拦截校验）。
+
+### 启动后端服务与全量测试
+```powershell
+# 1. 初始化 SQLite 历史账本
+.\.venv\Scripts\python.exe db_utils.py
+
+# 2. 启动 FastAPI 本地服务（避开 8000 端口冲突，访问 http://127.0.0.1:8001/docs 调试）
+.\.venv\Scripts\uvicorn.exe api_server:app --reload --port 8001
+
+# 3. 一键运行全仓库全部 8 条离线自动化测试
+.\.venv\Scripts\python.exe -m unittest discover -v
 ```
