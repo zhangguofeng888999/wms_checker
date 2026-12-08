@@ -1,4 +1,4 @@
-# rag_qa.py —— RAG 第四齿轮：带引用出处与防幻觉拒答的仓储 SOP 智能问答助手
+# rag_qa.py —— RAG 第四齿轮：返回结构化字典，同时兼容命令行与 FastAPI 调用
 import argparse
 import requests
 from env_utils import load_env, get_proxies
@@ -6,18 +6,26 @@ from rag_search import search_sop
 
 
 def ask_sop(question, top_k=2, min_score=0.30):
-    """检索最相关的 SOP 片段，结合双保险防幻觉机制生成带出处的回答"""
+    """检索最相关的 SOP 片段，结合双保险防幻觉机制返回结构化结果字典"""
     hits, embed_tokens = search_sop(question, top_k=top_k)
+    best_score = round(hits[0][0], 4)
 
-    best_score = hits[0][0]
-    # 第一道防线：最高相似度低于阈值时，直接拦截拒答、不花钱调聊天模型（此处有 1 处暗坑，请修复）
-    if best_score <= min_score:
-        print(f"【系统拦截】最高相似度仅 {best_score:.4f}（低于阈值 {min_score}），当前 SOP 制度库未收录相关内容。")
-        return
+    # 第一道防线：粗排相似度低于阈值，直接拦截拒答（0 聊天 Token）
+    if best_score < min_score:
+        return {
+            "question": question,
+            "answer": "当前 SOP 制度库未收录相关内容（已被相似度阈值拦截）。",
+            "blocked": True,
+            "best_score": best_score,
+            "sources": [],
+            "embed_tokens": embed_tokens,
+            "chat_tokens": 0,
+        }
 
-    # 拼装带编号的“开卷考试参考资料”
     context_parts = []
+    source_ids = []
     for score, rec in hits:
+        source_ids.append(rec["id"])
         context_parts.append(f"[#{rec['id']}｜相似度 {score:.4f}]\n{rec['text']}")
     context_text = "\n\n".join(context_parts)
 
@@ -47,29 +55,27 @@ def ask_sop(question, top_k=2, min_score=0.30):
         ],
     }
 
-    try:
-        resp = requests.post(
-            url, headers=headers, json=payload, proxies=get_proxies(config), timeout=30
-        )
-        data = resp.json()
-    except requests.exceptions.RequestException as e:
-        print(f"网络请求失败：{e}")
-        return
-
+    resp = requests.post(
+        url, headers=headers, json=payload, proxies=get_proxies(config), timeout=30
+    )
+    data = resp.json()
     if resp.status_code != 200:
-        print(f"接口返回异常（状态码 {resp.status_code}）：{data}")
-        return
+        raise RuntimeError(f"大模型接口异常（状态码 {resp.status_code}）：{data}")
 
-    answer = data["choices"][0]["message"]["content"]
-    chat_tokens = data["usage"]["total_tokens"]
-
-    print(f"【提问】{question}")
-    print(f"【回答】\n{answer}\n")
-    print(f"（本次检索消耗 {embed_tokens} tokens，问答生成消耗 {chat_tokens} tokens）")
+    return {
+        "question": question,
+        "answer": data["choices"][0]["message"]["content"],
+        "blocked": False,
+        "best_score": best_score,
+        "sources": source_ids,
+        "embed_tokens": embed_tokens,
+        "chat_tokens": data["usage"]["total_tokens"],
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="仓储 SOP 制度 RAG 智能问答助手")
     parser.add_argument("question", help="要咨询的仓储制度问题")
     args = parser.parse_args()
-    ask_sop(args.question)
+    res = ask_sop(args.question)
+    print(f"【提问】{res['question']}\n【回答】\n{res['answer']}\n（最高相似度 {res['best_score']}，来源 {res['sources']}）")
