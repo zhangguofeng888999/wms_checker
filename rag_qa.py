@@ -5,7 +5,7 @@ from env_utils import load_env, get_proxies
 from rag_search import search_sop
 
 
-def ask_sop(question, top_k=2, min_score=0.25):
+def ask_sop(question, top_k=2, min_score=0.30):
     """检索最相关的 SOP 片段，结合双保险防幻觉机制生成带出处的回答"""
     hits, embed_tokens = search_sop(question, top_k=top_k)
 

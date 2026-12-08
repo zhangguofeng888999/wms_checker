@@ -1,4 +1,4 @@
-# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v2.0)
+# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v3.0)
 
 ## 项目定位
 面向一线仓储入库对账场景的轻量级自动化 CLI 工具，遵循 **“确定性 Python 精准算账 + 大模型按规范生成文本/JSON”** 的解耦架构：
@@ -39,4 +39,27 @@ python -m venv .venv
 ### 4. 运行自动化单元测试
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v test_check_inbound.py
+```
+---
+
+## 模块二：仓储 SOP 制度 RAG 智能问答原型（v3.0 新增，纯原生 Python 零框架）
+
+不依赖黑盒封装框架，完整实现企业级 RAG 四大核心链路与量化评测：
+1. **文档切块（`rag_chunker.py`）**：滑动窗口切分 `wms_sop.txt`，保留字符重叠（Overlap）防止跨边界条款语义断裂。
+2. **离线向量化建库（`rag_index.py`）**：原生 HTTP 调用 `text-embedding-3-small` 将文本转为 1536 维向量，落盘 `sop_index.json`（Index Once, Query Many）。
+3. **余弦相似度检索（`rag_search.py`）**：纯标准库 `math` 手写余弦相似度，实现跨字面口语语义检索（Top-K）。
+4. **双保险防幻觉问答（`rag_qa.py`）**：粗排相似度阈值拦截（`min_score=0.30`）+ 受控开卷 Prompt（强制标注引用块编号 `[#id]`，库外问题拒答）。
+5. **自动化检索评测（`eval_rag.py`）**：自建 6 题 Mini-Eval 评测集量化评估检索效果——实测库内 `Hit@2 = 4/4 (100.0%)`；针对粗排分数重叠（库内最低 `0.3791` vs 伪装库外题 `0.4135`），采用 `0.30` 阈值零误杀 + Prompt 二次拒答兜底。
+
+### 运行 RAG 问答与评测
+```powershell
+# 1. 构建本地向量索引（离线执行一次即可）
+.\.venv\Scripts\python.exe rag_index.py
+
+# 2. 命令行咨询仓库 SOP 制度（带引用出处与防幻觉拒答）
+.\.venv\Scripts\python.exe rag_qa.py "东西摔坏赔800块找谁批？"
+.\.venv\Scripts\python.exe rag_qa.py "仓库保安夜班餐补多少钱？"
+
+# 3. 运行 RAG 检索自动化评测
+.\.venv\Scripts\python.exe eval_rag.py
 ```

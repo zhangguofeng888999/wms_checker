@@ -12,7 +12,7 @@ EVAL_DATASET = [
 ]
 
 
-def run_eval(top_k=2, min_score=0.25):
+def run_eval(top_k=2, min_score=0.30):
     in_scope_total = 0
     in_scope_hits = 0
     out_scope_total = 0
@@ -52,4 +52,4 @@ def run_eval(top_k=2, min_score=0.25):
 
 
 if __name__ == "__main__":
-    run_eval(top_k=2, min_score=0.25)
+    run_eval(top_k=2, min_score=0.30)
