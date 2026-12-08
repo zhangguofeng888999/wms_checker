@@ -1,17 +1,9 @@
 import json
-import os
+
 import requests
+from env_utils import load_env, get_proxies
 
 
-def load_env(path=".env"):
-    """读取本地 .env 文件并写入环境变量"""
-    with open(path, mode="r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            os.environ[key.strip()] = value.strip()
 
 
 def generate_urgent_notice(error_json_path, output_md_path):
@@ -25,14 +17,14 @@ def generate_urgent_notice(error_json_path, output_md_path):
 
     errors_text = json.dumps(errors, ensure_ascii=False, indent=2)
 
-    load_env()
-    url = f"{os.environ['OPENAI_BASE_URL']}/chat/completions"
+    config = load_env()
+    url = f"{config['OPENAI_BASE_URL']}/chat/completions"
     headers = {
-        "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}",
+        "Authorization": f"Bearer {config['OPENAI_API_KEY']}",  
         "Content-Type": "application/json",
     }
     payload = {
-        "model": os.environ["OPENAI_MODEL"],
+        "model": config["OPENAI_MODEL"],
         "temperature": 0.2,
         "messages": [
             {
@@ -45,15 +37,13 @@ def generate_urgent_notice(error_json_path, output_md_path):
             },
             {
                 "role": "user",
-                "content": "请根据入库异常记录，按供应商分组生成中文《入库异常整改催办单》。"
-                f"请根据以下入库异常记录，按供应商分组生成中文《入库异常整改催办单》：\n\n{errors_text}"
+                "content": f"请根据以下入库异常记录，按供应商分组生成中文《入库异常整改催办单》：\n\n{errors_text}"
             },
         ],
     }
-    proxies = {
-        "http": "http://127.0.0.1:7890",
-        "https": "http://127.0.0.1:7890",
-    }
+    
+    proxies = get_proxies(config)
+    
 
     try:
         resp = requests.post(url, headers=headers, json=payload, proxies=proxies, timeout=30)
