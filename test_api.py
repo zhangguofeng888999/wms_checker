@@ -1,5 +1,6 @@
 # test_api.py —— FastAPI 后端接口自动化测试
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from api_server import app
@@ -42,7 +43,32 @@ class TestWMSApi(unittest.TestCase):
             "/agent",
             json={"question": "查华东包装历史错账", "max_steps": 99},
         )
-        self.assertEqual(resp.status_code, 422)    
+        self.assertEqual(resp.status_code, 422) 
+
+    @patch("api_server.ask_sop")
+    def test_ask_sop_success_mocked(self, mock_ask):
+        """测试5：用替身演员模拟 AI 正常返回，0 Token 验证接口返回 200 与正确结构"""
+        mock_ask.return_value = {
+            "question": "货损800找谁批",
+            "answer": "模拟回答：需双签审批 [#3]",
+            "blocked": False,
+            "best_score": 0.45,
+            "sources": [3],
+            "embed_tokens": 10,
+            "chat_tokens": 100,
+        }
+        resp = self.client.post("/ask-sop", json={"question": "货损800找谁批"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("双签审批", resp.json()["answer"])
+
+    # 下面这行 @patch 故意埋了 1 处面试高频暗坑：打在了“定义处”而不是“使用处”，导致替身不生效！
+    @patch("api_server.ask_sop")
+    def test_ask_sop_upstream_error_returns_503(self, mock_ask):
+        """测试6：用替身演员模拟 OpenAI 断网，验证后端能优雅拦截并返回 503"""
+        mock_ask.side_effect = RuntimeError("模拟代理节点断线")
+        resp = self.client.post("/ask-sop", json={"question": "货损800找谁批"})
+        self.assertEqual(resp.status_code, 503)
+        self.assertIn("外部 AI 服务暂时不可用", resp.json()["detail"])       
 
 
 if __name__ == "__main__":
