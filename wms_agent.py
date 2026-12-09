@@ -1,4 +1,4 @@
-# wms_agent.py —— 双工具多轮自主决策智能仓储 Agent（零框架原生实现）
+# wms_agent.py —— 双工具多轮自主决策智能仓储 Agent（零框架原生实现）引用公司制度时，必须注明来源文件名和页码。
 import json
 import requests
 from env_utils import load_env, get_proxies
@@ -52,6 +52,8 @@ def dispatch_tool(func_name, args):
             records = [
                 {
                     "record_id": r[0],
+                    "source": ("source", "未知文件"),
+                    "page": ("page", "?"),
                     "sku": r[1],
                     "name": r[2],
                     "reason": r[3],
