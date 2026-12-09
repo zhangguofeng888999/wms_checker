@@ -68,7 +68,7 @@ def dispatch_tool(func_name, args):
             }
             return json.dumps(result, ensure_ascii=False)
         elif func_name == "search_wms_sop":
-            hits, _ = search_sop(args["query"], top_k=2)
+            hits, _ = search_sop(args["query"], top_k=3)
             # 只返回块编号、相似度和原文，不把 1536 维向量塞给大模型浪费 Token！
             clean_hits = [
                 {"id": rec["id"], "score": round(score, 4), "text": rec["text"]}

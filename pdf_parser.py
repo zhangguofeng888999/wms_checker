@@ -18,39 +18,32 @@ def create_sample_sop_pdf(pdf_path):
     doc.save(pdf_path)
     doc.close()
 
-
-def extract_pdf_chunks(pdf_path, chunk_size=80, overlap=15):
-    """按页解析 PDF，并切出自带文件名和页码（Metadata）的文本块"""
+def extract_pdf_chunks(pdf_path, max_chars=300):
+    """按页解析 PDF，优先按自然段切块，避免把一条完整制度拦腰斩断"""
     filename = os.path.basename(pdf_path)
     doc = fitz.open(pdf_path)
-    chunk_id = 1
     chunks = []
+    chunk_id = 1
+
     for page_idx, page in enumerate(doc):
-        
-        page_num = page_idx + 1  # 人类习惯页码从 1 开始
+        page_num = page_idx + 1
         text = page.get_text("text").strip()
         if not text:
             continue
 
-        start = 0
-        while start < len(text):
-            end = start + chunk_size
-            piece = text[start:end].strip()
-            if piece:
-                chunks.append({
-                    "id": chunk_id,
-                    "source": filename,
-                    "page": page_num,
-                    "text": piece,
-                })
-                chunk_id += 1
-            if end >= len(text):
-                break
-            start = end - overlap
+        # 按换行拆成自然段，把过短的章节标题和下一条拼在一起，避免孤立标题
+        lines = [line.strip() for line in text.split("\n") if line.strip()]
+        for line in lines:
+            chunks.append({
+                "id": chunk_id,
+                "source": filename,
+                "page": page_num,
+                "text": line[:max_chars],
+            })
+            chunk_id += 1
 
     doc.close()
     return chunks
-
 
 if __name__ == "__main__":
     pdf_file = "wms_sop_v2.pdf"

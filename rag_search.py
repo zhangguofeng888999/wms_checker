@@ -3,6 +3,7 @@ import json
 import math
 from env_utils import load_env
 from rag_index import get_embeddings
+from env_utils import load_env, get_proxies
 
 
 def cosine_similarity(vec_a, vec_b):
@@ -22,7 +23,7 @@ def search_sop(question, index_path="sop_index.json", top_k=2):
 
     config = load_env()
     # 只给用户这一句短短的提问算向量（消耗极少，不到 20 tokens）
-    query_vectors, query_tokens = get_embeddings([question], config)
+    query_vectors, query_tokens = get_embeddings([question], config, get_proxies(config))
     query_vec = query_vectors[0]
 
     scored = []
