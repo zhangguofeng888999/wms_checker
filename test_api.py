@@ -36,6 +36,13 @@ class TestWMSApi(unittest.TestCase):
             json={"question": "货损怎么赔", "top_k": 999},
         )
         self.assertEqual(resp.status_code, 422)
+    def test_agent_invalid_max_steps(self):
+        """测试4：传入越界参数 max_steps=99 时，Pydantic 应直接返回 422 拦截（0 Token）"""
+        resp = self.client.post(
+            "/agent",
+            json={"question": "查华东包装历史错账", "max_steps": 99},
+        )
+        self.assertEqual(resp.status_code, 422)    
 
 
 if __name__ == "__main__":

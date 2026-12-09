@@ -1,4 +1,4 @@
-# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v4.0)
+# wms_checker — 仓储入库单自动核对与 AI 异常催办工具 (v5.0)
 
 ## 项目定位
 面向一线仓储入库对账场景的轻量级自动化 CLI 工具，遵循 **“确定性 Python 精准算账 + 大模型按规范生成文本/JSON”** 的解耦架构：
@@ -85,4 +85,21 @@ python -m venv .venv
 
 # 3. 一键运行全仓库全部 8 条离线自动化测试
 .\.venv\Scripts\python.exe -m unittest discover -v
+```
+---
+
+## 模块四：零框架双工具多轮自主决策 Agent（v5.0 新增）
+
+基于原生 OpenAI `tools`（Function Calling）协议手写多轮决策循环（零 LangChain 黑盒）：
+1. **双工具协同（`wms_agent.py`）**：同时注册 `query_supplier_errors`（查 SQLite 实时错账）与 `search_wms_sop`（查零框架 SOP 向量库），支持单轮并行调多工具、多轮自主思考与 `max_steps=5` 防死循环保险丝。
+2. **真实工程调优实证**：将工具返回值由裸元组重构为带 `total_error_count` 与 `record_id` 的自解释字典，根治了小模型将数据库 ID 误读为异常次数的幻觉，同时将复合问答思考轮次从 3 轮降至 2 轮、Token 消耗由 `1735` 降至 `1161`（降本 33%）。
+3. **对外服务化**：通过 FastAPI 暴露 `POST /agent` 接口（含 `Pydantic` 边界校验与 `tool_trace` 调用轨迹透出），并补齐离线 `422` 接口回归测试（全库共 9 条离线自动化测试）。
+
+### 运行双工具 Agent
+```powershell
+# 命令行直接测试复合业务提问
+.\.venv\Scripts\python.exe wms_agent.py
+
+# 或启动 FastAPI 后访问 http://127.0.0.1:8001/docs 调试 POST /agent
+.\.venv\Scripts\uvicorn.exe api_server:app --reload --port 8001
 ```

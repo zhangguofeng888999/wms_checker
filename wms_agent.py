@@ -49,7 +49,22 @@ def dispatch_tool(func_name, args):
     try:
         if func_name == "query_supplier_errors":
             rows = query_errors_by_supplier(args["supplier"])
-            return json.dumps(rows, ensure_ascii=False)
+            records = [
+                {
+                    "record_id": r[0],
+                    "sku": r[1],
+                    "name": r[2],
+                    "reason": r[3],
+                    "created_at": r[4],
+                }
+                for r in rows
+            ]
+            result = {
+                "supplier": args["supplier"],
+                "total_error_count": len(records),
+                "records": records,
+            }
+            return json.dumps(result, ensure_ascii=False)
         elif func_name == "search_wms_sop":
             hits, _ = search_sop(args["query"], top_k=2)
             # 只返回块编号、相似度和原文，不把 1536 维向量塞给大模型浪费 Token！
