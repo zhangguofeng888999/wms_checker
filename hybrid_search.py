@@ -30,17 +30,17 @@ def rrf_fuse(vector_hits, bm25_hits, k=60, top_k=3):
 
 
 def hybrid_search(query, top_k=3):
-    """同时运行向量检索 + BM25 检索，并用 RRF 融合排序"""
+    """同时运行向量检索 + BM25 检索，返回 (RRF融合结果, 向量最高分, embed_tokens)"""
     vec_hits, embed_tokens = search_sop(query, top_k=5)
     bm25_hits = bm25_search(query, top_k=5)
+    best_vec_score = vec_hits[0][0] if vec_hits else 0.0
     fused_hits = rrf_fuse(vec_hits, bm25_hits, top_k=top_k)
-    return fused_hits, embed_tokens
-
+    return fused_hits, best_vec_score, embed_tokens
 
 if __name__ == "__main__":
     for q in ["东西摔坏赔800块找谁批？", "第5条 重点抽检"]:
         print(f"\n=== 混合检索 (Vector + BM25 + RRF)：{q} ===")
-        hits, tokens = hybrid_search(q, top_k=2)
+        hits, best_vec_score, tokens = hybrid_search(q, top_k=2)
         for score, item in hits:
             print(f"  [RRF={score:.4f} | 第{item.get('page', '?')}页] {item['text']}")
         print(f"  （向量编码仅耗 {tokens} tokens）")

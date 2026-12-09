@@ -1,13 +1,47 @@
 # rag_qa.py —— 带 PDF 页码精准溯源的制度问答模块 v2（内含 1 处静默暗坑，请找出并修复）
+import os
+
 import requests
-from env_utils import load_env, get_proxies
-from rag_search import search_sop
+from hybrid_search import hybrid_search
 
 
-def ask_sop(question, top_k=2, min_score=0.30):
-    """检索制度库 -> 阈值拦截 -> 带文件名与页码出处生成回答"""
-    hits, embed_tokens = search_sop(question, top_k=top_k)
-    best_score = hits[0][0] if hits else 0.0
+def load_env():
+    """加载环境变量，并兼容项目根目录下的 .env 文件。"""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if os.path.isfile(env_path):
+        with open(env_path, "r", encoding="utf-8") as env_file:
+            for raw_line in env_file:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                os.environ.setdefault(key, value)
+
+    return {
+        "OPENAI_API_KEY": os.environ["OPENAI_API_KEY"],
+        "OPENAI_BASE_URL": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
+        "OPENAI_MODEL": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+    }
+
+
+def get_proxies(config):
+    """按代理环境变量构造 requests 的代理配置。"""
+    proxies = {}
+    for env_name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        proxy = os.getenv(env_name)
+        if proxy:
+            proxies[env_name.lower().split("_", 1)[0]] = proxy
+    if not proxies:
+        return None
+    return proxies
+
+
+def ask_sop(question, top_k=3, min_score=0.30):
+    """混合检索(向量+BM25+RRF) -> 向量门禁拦截 -> 带PDF页码生成回答"""
+    hits, best_vec_score, embed_tokens = hybrid_search(question, top_k=top_k)
+    best_score = best_vec_score  # 门禁用向量相似度，不用 RRF 分
 
     if not hits or best_score < min_score:
         return {
@@ -22,13 +56,12 @@ def ask_sop(question, top_k=2, min_score=0.30):
 
     context_lines = []
     sources = []
-    for score, item in hits:
-        if score >= min_score:
-            src = item.get("source", "未知文件")
-            page = item.get("page", "?")
-            tag = f"{src} 第{page}页 (#{item['id']})"
-            sources.append(tag)
-            context_lines.append(f"[来源: {tag}]\n{item['text']}")
+    for _, item in hits:
+        src = item.get("source", "未知文件")
+        page = item.get("page", "?")
+        tag = f"{src} 第{page}页 (#{item['id']})"
+        sources.append(tag)
+        context_lines.append(f"[来源: {tag}]\n{item['text']}")
 
     context_text = "\n\n".join(context_lines)
 
@@ -76,7 +109,8 @@ def ask_sop(question, top_k=2, min_score=0.30):
 
 
 if __name__ == "__main__":
-    res = ask_sop("东西摔坏赔800块找谁批？")
-    print("回答：", res["answer"])
-    print("出处：", res["sources"])
-    print(f"消耗：embed={res['embed_tokens']} tokens, chat={res['chat_tokens']} tokens")
+    
+    for q in ["第5条重点抽检怎么规定的？", "公司食堂中午几点开饭？"]:
+        res = ask_sop(q)
+        print(f"\n问：{q}")
+        print(f"答：{res['answer']} (blocked={res['blocked']}, best_score={res['best_score']})")
