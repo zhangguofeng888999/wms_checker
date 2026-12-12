@@ -4,6 +4,9 @@ from db_utils import init_db, query_errors_by_supplier
 from pydantic import BaseModel, Field
 from rag_qa import ask_sop
 from wms_agent import run_wms_agent
+import json
+from fastapi.responses import StreamingResponse
+from rag_stream import ask_sop_stream
 
 # 启动前确保数据库表已存在
 init_db()
@@ -63,3 +66,18 @@ def agent_api(req: AgentRequest):  # noqa: F821
         return run_wms_agent(req.question, max_steps=req.max_steps)
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"外部 AI 服务暂时不可用：{e}")
+@app.post("/ask-sop/stream", summary="流式查询仓储制度（SSE 打字机输出）")
+def ask_sop_stream_endpoint(req: AskRequest):
+    def event_generator():
+        try:
+            for piece in ask_sop_stream(req.question, top_k=req.top_k, min_score=req.min_score):
+                yield f"data: {json.dumps({'chunk': piece}, ensure_ascii=False)}\n\n"
+            yield "data: [DONE]\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'error': f'上游 AI 服务暂不可用：{e}'}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+    )
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

@@ -68,7 +68,17 @@ class TestWMSApi(unittest.TestCase):
         mock_ask.side_effect = RuntimeError("模拟代理节点断线")
         resp = self.client.post("/ask-sop", json={"question": "货损800找谁批"})
         self.assertEqual(resp.status_code, 503)
-        self.assertIn("外部 AI 服务暂时不可用", resp.json()["detail"])       
+        self.assertIn("外部 AI 服务暂时不可用", resp.json()["detail"])   
+
+    @patch("api_server.ask_sop_stream")
+    def test_ask_sop_stream_mocked(self, mock_stream):
+        """测试7：用替身演员模拟 SSE 流式吐字，0 Token 验证响应头与 [DONE] 结束标志"""
+        mock_stream.return_value = iter(["第5条", "重点抽检"])
+        resp = self.client.post("/ask-sop/stream", json={"question": "测试流式结束"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+        self.assertIn("第5条", resp.text)
+        self.assertIn("[DONE]", resp.text)     
 
 
 if __name__ == "__main__":
