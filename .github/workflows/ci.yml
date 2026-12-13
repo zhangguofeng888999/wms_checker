@@ -1,0 +1,32 @@
+name: WMS Checker CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test-and-docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 2. 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 先安装依赖
+      - name: 3. 安装项目依赖
+        run: python -m pip install -r requirements.txt
+
+      # 再运行测试
+      - name: 4. 运行全库单元测试
+        run: python -m unittest discover -v
+
+      # 最后构建 Docker
+      - name: 5. 验证 Docker 镜像能否正常打包
+        run: docker build -t wms-checker:ci .
